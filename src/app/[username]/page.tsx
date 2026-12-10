@@ -1,7 +1,8 @@
 import { Suspense } from 'react';
 import { notFound } from 'next/navigation';
-import { ExternalLink } from 'lucide-react';
-import { MOCK_USERS } from '@/lib/mock-data';
+import { getUserProfile } from '@/lib/db';
+import { sanitizeUrl } from '@/lib/security';
+import { TrackedLink } from '@/components/TrackedLink';
 
 interface PageProps {
   params: Promise<{ username: string }>;
@@ -9,13 +10,14 @@ interface PageProps {
 
 async function ProfileContent({ params }: PageProps) {
   const { username } = await params;
-  const user = MOCK_USERS[username.toLowerCase()];
+  const user = await getUserProfile(username);
 
   if (!user) {
     notFound();
   }
 
   const isDark = user.theme === 'dark';
+  const safeAvatar = user.avatar_url ? sanitizeUrl(user.avatar_url) : null;
 
   return (
     <main
@@ -24,14 +26,14 @@ async function ProfileContent({ params }: PageProps) {
       }`}
     >
       <div className="w-full max-w-md flex flex-col items-center text-center">
-        {/* Foto de Perfil */}
-        <img
-          src={user.avatarUrl}
-          alt={user.name}
-          className="w-24 h-24 rounded-full object-cover border-2 border-zinc-500/30 mb-4 shadow-md"
-        />
+        {safeAvatar && (
+          <img
+            src={safeAvatar}
+            alt={user.name}
+            className="w-24 h-24 rounded-full object-cover border-2 border-zinc-500/30 mb-4 shadow-md"
+          />
+        )}
 
-        {/* Nome e Bio */}
         <h1 className="text-2xl font-bold tracking-tight">{user.name}</h1>
         <p
           className={`mt-2 text-sm max-w-xs ${
@@ -41,30 +43,24 @@ async function ProfileContent({ params }: PageProps) {
           {user.bio}
         </p>
 
-        {/* Lista de Links */}
         <div className="w-full mt-8 flex flex-col gap-3">
-          {user.links.map((link) => (
-            <a
-              key={link.id}
-              href={link.url}
-              target="_blank"
-              rel="noopener noreferrer"
-              className={`group w-full py-4 px-5 rounded-xl font-medium flex items-center justify-between transition-all duration-200 border ${
-                isDark
-                  ? 'bg-zinc-900/90 border-zinc-800 hover:bg-zinc-800 hover:scale-[1.01]'
-                  : 'bg-white border-zinc-200 shadow-sm hover:border-zinc-300 hover:scale-[1.01]'
-              }`}
-            >
-              <span>{link.title}</span>
-              <ExternalLink className="w-4 h-4 opacity-50 group-hover:opacity-100 transition-opacity" />
-            </a>
-          ))}
+          {user.links.map((link) => {
+            const safeHref = sanitizeUrl(link.url);
+            if (!safeHref) return null;
+
+            return (
+              <TrackedLink
+                key={link.id}
+                id={link.id}
+                title={link.title}
+                url={safeHref}
+                isDark={isDark}
+              />
+            );
+          })}
         </div>
 
-        {/* Rodapé discreto */}
-        <footer className="mt-16 text-xs opacity-40">
-          LinkBoard
-        </footer>
+        <footer className="mt-16 text-xs opacity-40">LinkBoard</footer>
       </div>
     </main>
   );
