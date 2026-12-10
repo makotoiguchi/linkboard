@@ -1,3 +1,4 @@
+import { Suspense } from 'react';
 import { notFound } from 'next/navigation';
 import { ExternalLink } from 'lucide-react';
 import { MOCK_USERS } from '@/lib/mock-data';
@@ -6,7 +7,7 @@ interface PageProps {
   params: Promise<{ username: string }>;
 }
 
-export default async function UserProfilePage({ params }: PageProps) {
+async function ProfileContent({ params }: PageProps) {
   const { username } = await params;
   const user = MOCK_USERS[username.toLowerCase()];
 
@@ -66,5 +67,19 @@ export default async function UserProfilePage({ params }: PageProps) {
         </footer>
       </div>
     </main>
+  );
+}
+
+export default function UserProfilePage({ params }: PageProps) {
+  return (
+    <Suspense
+      fallback={
+        <div className="min-h-screen bg-zinc-950 flex items-center justify-center text-zinc-400 text-sm">
+          Carregando perfil...
+        </div>
+      }
+    >
+      <ProfileContent params={params} />
+    </Suspense>
   );
 }
